@@ -1,0 +1,46 @@
+{
+  "name": "writter",
+  "version": "1.0.0",
+  "description": "A writing desk for multiple voices, notes and linked collections.",
+  "main": "server.mjs",
+  "scripts": {
+    "test": "node test.mjs",
+    "start": "node server.mjs",
+    "pages": "node build-pages.mjs",
+    "preview": "node preview.mjs",
+    "test:pages": "npm run pages && node test-pages.mjs",
+    "mcp": "node mcp.mjs",
+    "test:mcp": "node test-mcp.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/work-sans": "^6.0.0",
+    "@fontsource/cormorant-garamond": "^6.0.0",
+    "@fontsource/lora": "^6.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "dictionary-de": "^3.0.0",
+    "dictionary-en": "^4.0.0",
+    "dictionary-es": "^4.0.0",
+    "dictionary-fr": "^3.0.0",
+    "dictionary-it": "^2.0.0",
+    "dictionary-pt": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "hunspell-wasm": "^0.3.0",
+    "lucide": "^1.96.0",
+    "zod": "^4.6.7"
+  },
+  "private": true,
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+data/
+public/*.jpg
+public/app.js
+*.png
+*.log
+*.sqlite*
+Writter-Pages.zip
+pages/
+importar.py
+.env*
+*.pdf
+*.zip
+Writter.json
+!docs/editor.png
