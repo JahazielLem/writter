@@ -10,7 +10,8 @@
     "preview": "node preview.mjs",
     "test:pages": "npm run pages && node test-pages.mjs",
     "mcp": "node mcp.mjs",
-    "test:mcp": "node test-mcp.mjs"
+    "test:mcp": "node test-mcp.mjs",
+    "test:voices": "npm run pages && node test-voices.mjs"
   },
   "keywords": [],
   "author": "",

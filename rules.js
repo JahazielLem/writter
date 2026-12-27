@@ -1,3 +1,4 @@
+import { lineRanges, setRole } from "./voices.js";
 import { closeHistory } from "@tiptap/pm/history";
 import { Slice, Fragment } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
@@ -20,7 +21,7 @@ export function normalizeLine(line, options, atStart = true) {
   let text = line;
   if (options.dash && atStart)
     text = text.replace(
-      /^([ \t]*)(?:-{1,2}[ \t]+|–[ \t]*|—[ \t]+)(?=[\p{L}¿¡«“"])/u,
+      /^([ \t]*)(?:-{1,2}[ \t]*|–[ \t]*|—[ \t]+)(?=[\p{L}¿¡«“"])/u,
       "$1—",
     );
   if (options.ellipsis) text = text.replace(/(?<!\.)\.{3}(?!\.)/gu, "…");
@@ -51,26 +52,43 @@ function formatted(state, options) {
   const from = selection.empty ? 0 : selection.from,
     to = selection.empty ? doc.content.size : selection.to;
   const changes = [];
-  doc.nodesBetween(from, to, (node, pos) => {
-    if (node.type.name === "paragraph" && from <= pos + 1) {
-      const line = normalizeLine(
-        node.textContent.slice(0, to - pos - 1),
-        options,
+  for (const range of lineRanges(doc, from, to)) {
+    if (
+      !options.voice ||
+      range.paragraph.attrs.voice !== "self" ||
+      doc.textBetween(range.start, range.from).trim() ||
+      doc.textBetween(range.to, range.end).trim()
+    )
+      continue;
+    if (doc.rangeHasMark(range.from, range.to, state.schema.marks.voiceSpan))
+      continue;
+    const line = normalizeLine(doc.textBetween(range.from, range.to), options);
+    const role = voiceFor(line, "self", options);
+    if (role !== "self")
+      changes.push((tr) =>
+        setRole(
+          tr,
+          {
+            ...range,
+            from: tr.mapping.map(range.from, -1),
+            to: tr.mapping.map(range.to, 1),
+            pos: tr.mapping.map(range.pos, -1),
+          },
+          role,
+        ),
       );
-      const voice = voiceFor(line, node.attrs.voice, options);
-      if (voice !== node.attrs.voice)
-        changes.push((tr) =>
-          tr.setNodeMarkup(pos, null, { ...node.attrs, voice }),
-        );
-    }
-    if (!node.isText) return;
+  }
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isText || node.marks.some((m) => m.type.name === "voiceSign"))
+      return;
     const start = Math.max(from, pos),
       end = Math.min(to, pos + node.nodeSize);
     const before = node.text.slice(start - pos, end - pos);
     const after = normalizeLine(
       before,
       options,
-      doc.resolve(start).parentOffset === 0,
+      doc.resolve(start).parentOffset === 0 ||
+        doc.resolve(start).nodeBefore?.type.name === "hardBreak",
     );
     if (before !== after)
       changes.push((tr) =>
@@ -185,6 +203,7 @@ export function showRules(editor, modal) {
           .textBetween(
             sel.empty ? 0 : sel.from,
             sel.empty ? tr.doc.content.size : sel.to,
+            "\n",
             "\n",
           )
           .slice(0, 2000)

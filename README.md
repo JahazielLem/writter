@@ -54,12 +54,20 @@ Open [127.0.0.1:4781](http://127.0.0.1:4781/) and keep the terminal open. Window
 
 - **Writings → +** creates an independent piece. **Uncollected** finds pieces outside books. The sliders button opens **Writing details** to rename a piece or turn it into a note.
 - **Create book** collects selected writings. Each book stores its own order and sections. Editing a shared piece updates every book that includes it. Removing it from a book leaves it in the library.
-- **Voices** assigns a role to each paragraph. The pencil edits names, roles and recurring motifs. **Notes & drafts** lets you edit another piece alongside the first or in a separate window.
+- **Voices** applies a role to selected words or the line containing the cursor. **Notes & drafts** lets you edit another piece alongside the first or in a separate window.
 - **Archive** searches titles and passages. **Insert** copies a passage. **Edit** opens its source.
 - **Rules** previews dialogue dashes, paired quotes, ellipses, spacing and optional voice detection. Apply to a selection or the full piece. **Autoformat external pastes** processes plain text without AI and preserves blank lines. Leave it off to keep external rich formatting.
 - **Spelling** uses local dictionaries. Select the footer language codes to combine English, Spanish, French, German, Italian and Portuguese. A word recognized by any selected dictionary passes. Choose corrections individually.
 - Use the sun or moon for themes, the image button for an illustration, or the expand icon for focus mode. Small screens tuck extra commands under **…**.
 - **Export** offers plain text, JSON backup and printing. Choose Save as PDF in the print dialog for a PDF.
+
+### Voice profiles
+
+Open **Voices** and use **+** beside the profile selector to create a personal profile. Name it, edit the four roles and set their **Open** and **Close** symbols. Leave either field empty to omit that sign. Use the pencil to edit your profile later. The symbolic map belongs to the open writing or book.
+
+Select a phrase, line or several lines, then choose a voice. Without a selection, only the current line changes. A line ends at an explicit break, including Shift+Enter. Visual wrapping does not split a line. Blank lines stay intact. Signs become part of the text, including when copied or exported. Choose **The self** with empty signs to remove an inserted pair, or undo the change.
+
+The default inner voice uses an italic em dash, dialogue uses a regular em dash and echoes use «guillemets». Switching profiles leaves existing text alone. Profiles share a library and persist in browser storage for this site, independently of library exports. They are preferences, not separate login accounts.
 
 ### Optional AI
 
@@ -117,4 +125,4 @@ npm run preview
 
 Open [the static preview](http://127.0.0.1:4782/pages/). The build writes an allowlisted site to **pages/**. Keep local data, backups and server files out of the deployment.
 
-Run `npm test`, `npm run test:mcp` and `npm run test:pages`. Browser tests use Edge on Windows and Playwright Chromium elsewhere. Install Chromium with `npx playwright install chromium` if needed. Tests use isolated databases and simulated AI replies.
+Run `npm test`, `npm run test:mcp`, `npm run test:pages` and `npm run test:voices`. Browser tests use Edge on Windows and Playwright Chromium elsewhere. Install Chromium with `npx playwright install chromium` if needed. Tests use isolated databases and simulated AI replies.

@@ -1,3 +1,11 @@
+import { voiceRuns } from "./voice-runs.js";
+import {
+  VoiceSpan,
+  VoiceSign,
+  applyVoice,
+  currentVoice,
+  pairFor,
+} from "./voices.js";
 import { motifGuide } from "./example.js";
 import { handlePaste, showRules } from "./rules.js";
 import { localAPI, restoreLibrary } from "./local.js";
@@ -112,6 +120,82 @@ const defaults = {
   echo: ["Echo", Quote, "Recalls words"],
 };
 let voices = defaults;
+const profilesKey =
+  "writter:voice-profiles:" + new URL(".", location.href).pathname;
+const initialProfile = { id: "default", name: "Default", roles: {} };
+function profiles() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(profilesKey));
+    if (saved?.items?.length) return saved;
+  } catch {}
+  return { active: "default", items: [initialProfile] };
+}
+let profile = initialProfile;
+function loadVoices() {
+  const data = profiles();
+  profile = data.items.find((item) => item.id === data.active) || data.items[0];
+  voices = Object.fromEntries(
+    Object.entries(defaults).map(([key, [name, icon, desc]]) => {
+      const personal = profile.roles[key];
+      const role = personal || book.labels?.[key];
+      return [key, [role?.name || name, icon, role?.desc || desc]];
+    }),
+  );
+}
+function profileControls() {
+  return (
+    '<div class="profileControls"><select aria-label="Voice profile" id="voiceProfile">' +
+    profiles()
+      .items.map(
+        (item) =>
+          '<option value="' +
+          esc(item.id) +
+          '" ' +
+          (item.id === profile.id ? "selected" : "") +
+          ">" +
+          esc(item.name) +
+          "</option>",
+      )
+      .join("") +
+    "</select>" +
+    btn("newProfile", Plus, "", "New voice profile") +
+    "</div>"
+  );
+}
+function renderVoices() {
+  loadVoices();
+  if ($("#voiceChoices")) {
+    $("#voiceChoices").innerHTML =
+      profileControls() +
+      '<div class="voiceHint">Select words, or place the cursor on a line.</div>' +
+      voiceRows();
+    $("#voiceProfile").onchange = (e) => saveProfile(e.target.value);
+  }
+  refresh();
+}
+function saveProfile(id, item) {
+  const data = profiles();
+  if (item) {
+    const found = data.items.findIndex((p) => p.id === id);
+    if (found < 0) data.items.push(item);
+    else data.items[found] = item;
+  }
+  data.active = id;
+  try {
+    localStorage.setItem(profilesKey, JSON.stringify(data));
+  } catch {
+    toast("Could not save the profile. Check browser storage.");
+  }
+  renderVoices();
+}
+window.addEventListener("storage", (e) => {
+  if (e.key === profilesKey && editor) renderVoices();
+});
+let secondaryActive = false;
+function targetEditor() {
+  return secondaryActive && side?.ed && !side.ed.isDestroyed ? side.ed : editor;
+}
+
 let mapTemplate = motifGuide;
 const modes = [
   "Notes",
@@ -121,6 +205,8 @@ const modes = [
   "Final edit",
 ];
 const ext = [
+  VoiceSpan,
+  VoiceSign,
   StarterKit.configure({
     heading: false,
     blockquote: false,
@@ -608,7 +694,7 @@ function toolbar() {
     btn("more", Ellipsis, "", "More tools", "more");
 }
 function refresh() {
-  const activeVoice = editor.getAttributes("paragraph").voice;
+  const activeVoice = currentVoice(targetEditor().state);
   const v = Object.hasOwn(voices, activeVoice) ? activeVoice : "self";
   $("#current").innerHTML =
     icon(voices[v][1]) + esc(voices[v][0]) + icon(ChevronDown, 13);
@@ -675,12 +761,8 @@ function openDoc(id) {
   browsingBooks = false;
   const entry = chapters().find((e) => e.id === id);
   collapsed.delete(entry.part);
-  voices = Object.fromEntries(
-    Object.entries(defaults).map(([key, [name, i, desc]]) => [
-      key,
-      [book.labels?.[key]?.name || name, i, book.labels?.[key]?.desc || desc],
-    ]),
-  );
+  loadVoices();
+  secondaryActive = false;
   editor?.destroy();
   document.title = doc.title + " · Writter";
   history.replaceState({}, "", "#" + id + (activeBook ? "/" + activeBook : ""));
@@ -713,6 +795,10 @@ function openDoc(id) {
         lang: langs()[0],
         "aria-label": "Manuscript",
       },
+    },
+    onFocus: () => {
+      secondaryActive = false;
+      refresh();
     },
     onUpdate: ({ editor: e }) => {
       doc.content = e.getJSON().content;
@@ -749,6 +835,9 @@ function voiceRows() {
         icon(i, 19) +
         "</span><span><b>" +
         esc(name) +
+        '<span class="voiceSample">' +
+        esc(pairFor(profile.roles, k).join("")) +
+        "</span>" +
         "</b><small>" +
         esc(desc) +
         "</small></span><kbd>Alt " +
@@ -758,6 +847,7 @@ function voiceRows() {
     .join("");
 }
 function right() {
+  secondaryActive = false;
   side?.ed.destroy();
   side = null;
   $("#right nav").innerHTML = [
@@ -787,7 +877,7 @@ function right() {
     '<div class="between voicehead"><h2>Narrative voices</h2>' +
     btn("labels", Pencil, "", "Customize voices and symbols") +
     "</div>" +
-    voiceRows() +
+    '<div id="voiceChoices"></div>' +
     '<hr><div class="between"><h2>Notes & drafts</h2>' +
     btn("addnote", Plus, "", "New note") +
     '</div><select id="pick"><option value="">Open another writing here…</option>' +
@@ -810,6 +900,7 @@ function right() {
       )
       .join("") +
     '</select><div id="side"></div>';
+  renderVoices();
   $("#pick").onchange = (e) =>
     e.target.value ? showSide(e.target.value) : right();
   const match = local.find((d) => d.parent === doc.id) || local[0];
@@ -823,10 +914,12 @@ function right() {
 }
 function showSide(id) {
   if (id === doc.id) return;
+  secondaryActive = false;
   side?.ed.destroy();
   if (!$("#side")) {
     pane = "voices";
     right();
+    secondaryActive = false;
     side?.ed.destroy();
   }
   const d = by(id);
@@ -857,6 +950,13 @@ function showSide(id) {
       editorProps: {
         handlePaste,
         attributes: { spellcheck: "true", lang: langs(d)[0] },
+      },
+      onFocus: () => {
+        secondaryActive = true;
+        refresh();
+      },
+      onSelectionUpdate: () => {
+        if (secondaryActive) refresh();
       },
       onUpdate: ({ editor: e }) => {
         d.content = e.getJSON().content;
@@ -908,7 +1008,7 @@ function results() {
 }
 function selection() {
   const { from, to } = editor.state.selection;
-  return editor.state.doc.textBetween(from, to, "\n");
+  return editor.state.doc.textBetween(from, to, "\n", "\n");
 }
 const scope = () => (selection() ? "Selected passage" : "Current writing");
 const draftKey = () => doc.id + "-" + mode;
@@ -1051,10 +1151,11 @@ async function send() {
   const model = $("#model").value,
     context = $("#include").checked
       ? selection() ||
-        lines(d)
-          .map(
-            (t, j) =>
-              "[" + voices[d.content[j].attrs?.voice || "self"][0] + "] " + t,
+        d.content
+          .map((p) =>
+            voiceRuns(p)
+              .map((run) => "[" + voices[run.voice][0] + "] " + run.text)
+              .join(""),
           )
           .join("\n")
       : "";
@@ -1300,7 +1401,7 @@ function act(key) {
     m = LOCAL_ONLY ? null : doc.chats?.[mode]?.[id]?.content;
   const close = () => $("dialog").close();
   if (["bold", "italic", "strike", "undo", "redo"].includes(a)) {
-    editor
+    targetEditor()
       .chain()
       .focus()
       [
@@ -1403,7 +1504,7 @@ function act(key) {
       act(id);
       break;
     case "rules":
-      showRules(editor, modal);
+      showRules(targetEditor(), modal);
       break;
     case "retry":
       failed = false;
@@ -1509,6 +1610,7 @@ function act(key) {
       break;
     }
     case "hideSide":
+      secondaryActive = false;
       side?.ed.destroy();
       side = null;
       $("#side").innerHTML = "";
@@ -1548,20 +1650,39 @@ function act(key) {
       area.focus();
       break;
     }
-    case "labels":
+    case "newProfile":
+    case "labels": {
+      const fresh = a === "newProfile";
+      const profileId = fresh ? uid() : profile.id;
       form(
-        "Voices and symbols",
-        Object.entries(voices)
-          .map(
-            ([k, [name, i, desc]]) =>
-              '<div class="pair">' +
-              icon(i) +
-              field("Voice", k, name) +
-              field("Role", k + "Desc", desc) +
-              "</div>",
-          )
-          .join("") +
-          '<label>Symbolic map<textarea name="symbols" placeholder="The bell rings before anyone opens the door.">' +
+        fresh ? "New voice profile" : "Voice profile",
+        field("Profile name", "profile", fresh ? "" : profile.name) +
+          "<p>Voice names, roles and signs are saved in this browser for every writing. Profiles share the same library.</p>" +
+          Object.entries(voices)
+            .map(
+              ([k, [name, i, desc]]) =>
+                '<div class="pair">' +
+                icon(i) +
+                field("Voice", k, name) +
+                field("Role", k + "Desc", desc) +
+                pairFor(profile.roles, k)
+                  .map(
+                    (value, index) =>
+                      '<label class="signField">' +
+                      (index ? "Close" : "Open") +
+                      '<input maxlength="8" name="' +
+                      k +
+                      (index ? "Close" : "Open") +
+                      '" value="' +
+                      esc(value) +
+                      '"></label>',
+                  )
+                  .join("") +
+                "</div>",
+            )
+            .join("") +
+          "<p>Leave a sign blank for no punctuation. Changes apply the next time you assign a voice.</p>" +
+          '<label>Symbolic map · current writing or book<textarea name="symbols" placeholder="The bell rings before anyone opens the door.">' +
           esc(book.symbols) +
           "</textarea></label>" +
           (LOCAL_ONLY
@@ -1569,21 +1690,31 @@ function act(key) {
             : btn("template", Plus, "Add sample motif", "", "sub") +
               "<p>Names, roles and motifs guide all chats in this context.</p>"),
         (v) => {
-          book.labels = Object.fromEntries(
+          const roles = Object.fromEntries(
             Object.keys(voices).map((k) => [
               k,
-              { name: v[k], desc: v[k + "Desc"] },
+              {
+                name: v[k],
+                desc: v[k + "Desc"],
+                open: v[k + "Open"],
+                close: v[k + "Close"],
+              },
             ]),
           );
-          book.symbols = v.symbols;
-          change(book);
-          for (const k in voices)
-            voices[k] = [v[k], voices[k][1], v[k + "Desc"]];
-          right();
-          refresh();
+          saveProfile(profileId, {
+            id: profileId,
+            name: v.profile.trim(),
+            roles,
+          });
+          if ((book.symbols || "") !== v.symbols) {
+            book.symbols = v.symbols;
+            change(book);
+          }
+          toast("Voice profile saved");
         },
       );
       break;
+    }
     case "vmenu":
       modal("<h2>Passage voice</h2>" + voiceRows());
       break;
@@ -1591,7 +1722,7 @@ function act(key) {
       if (matchMedia("(max-width:1060px)").matches)
         document.body.classList.remove("rightToggle");
       close();
-      editor.chain().focus().updateAttributes("paragraph", { voice: id }).run();
+      applyVoice(targetEditor(), id, profile.roles);
       refresh();
       break;
     case "gap":
@@ -1738,6 +1869,10 @@ function act(key) {
     }
   }
 }
+document.addEventListener("mousedown", (e) => {
+  if (e.target.closest('[data-do^="voice:"], [data-do="vmenu"]'))
+    e.preventDefault();
+});
 document.addEventListener("pointerdown", (e) => {
   if (e.target.closest("#center")) {
     if (matchMedia("(max-width:760px)").matches)
@@ -1752,7 +1887,11 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if ($("dialog").open) return;
-  if (e.altKey && ["1", "2", "3", "4"].includes(e.key)) {
+  if (
+    e.altKey &&
+    ["1", "2", "3", "4"].includes(e.key) &&
+    !e.target.closest("input,textarea,select")
+  ) {
     e.preventDefault();
     act("voice:" + Object.keys(voices)[e.key - 1]);
   }

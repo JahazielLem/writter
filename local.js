@@ -135,13 +135,21 @@ export async function restoreLibrary(raw, desktopAPI) {
         return {
           type: "text",
           text: t.text,
-          marks: (t.marks || [])
-            .filter((m) =>
-              ["bold", "italic", "strike", "underline", "code"].includes(
-                m.type,
-              ),
+          marks: (t.marks || []).flatMap((m) => {
+            if (m.type === "voiceSpan" && roles.includes(m.attrs?.voice))
+              return [{ type: m.type, attrs: { voice: m.attrs.voice } }];
+            if (
+              m.type === "voiceSign" &&
+              ["open", "close"].includes(m.attrs?.edge) &&
+              t.text.length <= 8
             )
-            .map((m) => ({ type: m.type })),
+              return [{ type: m.type, attrs: { edge: m.attrs.edge } }];
+            return ["bold", "italic", "strike", "underline", "code"].includes(
+              m.type,
+            )
+              ? [{ type: m.type }]
+              : [];
+          }),
         };
       });
       return { type: "paragraph", attrs, content };

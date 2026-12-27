@@ -1,3 +1,4 @@
+import { voiceRuns } from "./voice-runs.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { DatabaseSync } from "node:sqlite";
@@ -55,13 +56,14 @@ server.registerTool(
       title,
       offset,
       total: content.length,
-      paragraphs: content
-        .slice(offset, offset + limit)
-        .map((p) => ({
-          voice: p.attrs?.voice || "self",
-          gap: !!p.attrs?.gap,
-          text: (p.content || []).map((t) => t.text ?? "\n").join(""),
-        })),
+      paragraphs: content.slice(offset, offset + limit).map((p) => ({
+        voice: p.attrs?.voice || "self",
+        gap: !!p.attrs?.gap,
+        ...(p.content?.some((t) => t.marks?.some((m) => m.type === "voiceSpan"))
+          ? { runs: voiceRuns(p) }
+          : {}),
+        text: (p.content || []).map((t) => t.text ?? "\n").join(""),
+      })),
     });
   },
 );
