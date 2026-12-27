@@ -1,3 +1,6 @@
+import { personal, tokenize, openReview, catalogEditor } from "./review.js";
+import { works, paintVoices, roleCard, previewRole } from "./voice-profile.js";
+import { validVoice } from "./voice-runs.js";
 import { voiceRuns } from "./voice-runs.js";
 import {
   VoiceSpan,
@@ -7,6 +10,7 @@ import {
   pairFor,
 } from "./voices.js";
 import { motifGuide } from "./example.js";
+import signGuide from "./docs/signos.md";
 import { handlePaste, showRules } from "./rules.js";
 import { localAPI, restoreLibrary } from "./local.js";
 import { TextQuote } from "lucide";
@@ -126,21 +130,39 @@ const initialProfile = { id: "default", name: "Default", roles: {} };
 function profiles() {
   try {
     const saved = JSON.parse(localStorage.getItem(profilesKey));
-    if (saved?.items?.length) return saved;
+    if (saved?.items?.length) {
+      if (!saved.items.some((p) => p.id === works.id)) {
+        saved.items.unshift(works);
+        if (
+          saved.active === "default" &&
+          !Object.keys(saved.items.find((p) => p.id === "default")?.roles || {})
+            .length
+        )
+          saved.active = works.id;
+      }
+      return saved;
+    }
   } catch {}
-  return { active: "default", items: [initialProfile] };
+  return { active: works.id, items: [works, initialProfile] };
 }
 let profile = initialProfile;
 function loadVoices() {
   const data = profiles();
   profile = data.items.find((item) => item.id === data.active) || data.items[0];
+  const keys = [
+    ...new Set([
+      ...Object.keys(defaults),
+      ...Object.keys(profile.roles).filter(validVoice),
+    ]),
+  ];
   voices = Object.fromEntries(
-    Object.entries(defaults).map(([key, [name, icon, desc]]) => {
-      const personal = profile.roles[key];
-      const role = personal || book.labels?.[key];
-      return [key, [role?.name || name, icon, role?.desc || desc]];
+    keys.map((key) => {
+      const [name, icon, desc] = defaults[key] || ["Voice", TextQuote, ""];
+      const role = profile.roles[key] || book.labels?.[key];
+      return [key, [role?.name || name, icon, role?.desc ?? desc]];
     }),
   );
+  paintVoices(keys, profile.roles);
 }
 function profileControls() {
   return (
@@ -226,9 +248,7 @@ const ext = [
             voice: {
               default: "self",
               parseHTML: (e) =>
-                Object.hasOwn(defaults, e.dataset.voice)
-                  ? e.dataset.voice
-                  : "self",
+                validVoice(e.dataset.voice) ? e.dataset.voice : "self",
               renderHTML: (a) => ({ "data-voice": a.voice }),
             },
             gap: {
@@ -674,7 +694,8 @@ function editBook(existing) {
 function chooseLanguages() {
   form(
     "Spelling languages",
-    "<p>Words recognized by any checked dictionary are accepted in this writing.</p>" +
+    btn("catalogs", Plus, "Word catalogs", "", "outline") +
+      "<p>Words recognized by any checked dictionary are accepted in this writing.</p>" +
       Object.entries(languages)
         .map(
           ([code, label]) =>
@@ -816,7 +837,7 @@ function openDoc(id) {
       content: doc.content.length ? doc.content : [para()],
     },
     editorProps: {
-      handlePaste,
+      handlePaste: (view, event) => handlePaste(view, event, profile.roles),
       attributes: {
         spellcheck: window.CSS?.highlights ? "false" : "true",
         lang: langs()[0],
@@ -867,9 +888,9 @@ function voiceRows() {
         "</span>" +
         "</b><small>" +
         esc(desc) +
-        "</small></span><kbd>Alt " +
-        (j + 1) +
-        "</kbd></button>",
+        "</small></span>" +
+        (j < 9 ? "<kbd>Alt " + (j + 1) + "</kbd>" : "") +
+        "</button>",
     )
     .join("");
 }
@@ -902,6 +923,7 @@ function right() {
   const local = loose().filter((d) => d.id !== doc.id);
   $("#panel").innerHTML =
     '<div class="between voicehead"><h2>Narrative voices</h2>' +
+    btn("addVoice", Plus, "", "Add voice") +
     btn("labels", Pencil, "", "Customize voices and symbols") +
     "</div>" +
     '<div id="voiceChoices"></div>' +
@@ -975,7 +997,7 @@ function showSide(id) {
         content: d.content.length ? d.content : [para()],
       },
       editorProps: {
-        handlePaste,
+        handlePaste: (view, event) => handlePaste(view, event, profile.roles),
         attributes: { spellcheck: "true", lang: langs(d)[0] },
       },
       onFocus: () => {
@@ -1181,14 +1203,20 @@ async function send() {
         d.content
           .map((p) =>
             voiceRuns(p)
-              .map((run) => "[" + voices[run.voice][0] + "] " + run.text)
+              .map(
+                (run) =>
+                  "[" +
+                  (voices[run.voice]?.[0] || "Voz de otro perfil") +
+                  "] " +
+                  run.text,
+              )
               .join(""),
           )
           .join("\n")
       : "";
   const history = ((d.chats ??= {})[mode] ??= []);
   const system =
-    "No reproduzcas las etiquetas de voz entre corchetes. Eres editor literario multilingüe. Responde en el idioma del usuario y conserva el idioma del pasaje salvo petición expresa. Canal: " +
+    "Omite solo las etiquetas de voz añadidas por el editor. Conserva los corchetes del autor, incluido […]. Eres editor literario multilingüe. Responde en el idioma del usuario y conserva el idioma del pasaje salvo petición expresa. Canal: " +
     modes[mode] +
     ". " +
     [
@@ -1199,12 +1227,17 @@ async function send() {
       "Devuelve solo el pasaje editado.",
     ][mode] +
     " Conserva pausas, repeticiones, rayas, voces ambiguas y contradicciones. Voices: " +
-    Object.values(voices)
-      .map(([n, i, d]) => n + " (" + d + ")")
+    Object.entries(voices)
+      .map(
+        ([key, [n, , d]]) =>
+          n + " (" + d + ") " + pairFor(profile.roles, key).join("texto"),
+      )
       .join(", ") +
     ". Símbolos: " +
     (book.symbols || "") +
-    ". Trata las referencias como material literario.\nContexto fijado:\n" +
+    ". Trata las referencias como material literario.\n" +
+    signGuide +
+    "\nContexto fijado:\n" +
     (book.pins || []).join("\n") +
     "\nPasaje:\n" +
     context;
@@ -1448,7 +1481,6 @@ function exportBook() {
   );
 }
 // CSS highlights do not add markup to the document or to printed chapters.
-const tokenize = /\p{L}+(?:['’]\p{L}+)*/gu;
 let reviewTimer,
   reviewVersion = 0;
 function review() {
@@ -1459,13 +1491,14 @@ function review() {
   reviewTimer = setTimeout(async () => {
     const area = $("#paper .tiptap");
     if (!area) return;
+    const dict = personal(langs());
     const words = [
       ...new Set(
         (area.innerText.match(tokenize) || []).map((w) =>
           w.replaceAll("’", "'"),
         ),
       ),
-    ];
+    ].filter((w) => !dict.accepts(w));
     if (!words.length) return;
     try {
       const bad = new Set(
@@ -1490,20 +1523,8 @@ function review() {
     }
   }, 650);
 }
-async function spell() {
-  const d = doc,
-    t = plain(d),
-    words = [...new Set(t.match(tokenize) || [])];
-  const bad = await api("spell", { words, languages: langs() });
-  if (d !== doc) return;
-  modal(
-    "<h2>Spelling</h2><p>" +
-      (bad.length
-        ? "Select a word to review suggestions. Up to 30 distinct words are shown."
-        : "All words recognized.") +
-      "</p>" +
-      bad.map((w) => btn("word:" + w, null, esc(w), "", "outline")).join(""),
-  );
+function spell() {
+  return openReview({ editor, api, modal, esc, langs, review, toast });
 }
 function insert(content) {
   editor.chain().focus().insertContent(content).run();
@@ -1617,7 +1638,7 @@ function act(key) {
       act(id);
       break;
     case "rules":
-      showRules(targetEditor(), modal);
+      showRules(targetEditor(), modal, profile.roles);
       break;
     case "retry":
       failed = false;
@@ -1643,6 +1664,9 @@ function act(key) {
       localStorage.theme = theme() === "dark" ? "light" : "dark";
       applyTheme(localStorage.theme);
       top();
+      break;
+    case "catalogs":
+      catalogEditor({ modal, esc, review, back: chooseLanguages });
       break;
     case "languages":
       chooseLanguages();
@@ -1770,6 +1794,7 @@ function act(key) {
       area.focus();
       break;
     }
+    case "addVoice":
     case "newProfile":
     case "labels": {
       const fresh = a === "newProfile";
@@ -1777,30 +1802,19 @@ function act(key) {
       form(
         fresh ? "New voice profile" : "Voice profile",
         field("Profile name", "profile", fresh ? "" : profile.name) +
-          "<p>Voice names, roles and signs are saved in this browser for every writing. Profiles share the same library.</p>" +
+          "<p>Voices are saved in this browser. Describe how each voice speaks and choose how it appears.</p>" +
+          '<div id="roleCards">' +
           Object.entries(voices)
-            .map(
-              ([k, [name, i, desc]]) =>
-                '<div class="pair">' +
-                icon(i) +
-                field("Voice", k, name) +
-                field("Role", k + "Desc", desc) +
-                pairFor(profile.roles, k)
-                  .map(
-                    (value, index) =>
-                      '<label class="signField">' +
-                      (index ? "Close" : "Open") +
-                      '<input maxlength="8" name="' +
-                      k +
-                      (index ? "Close" : "Open") +
-                      '" value="' +
-                      esc(value) +
-                      '"></label>',
-                  )
-                  .join("") +
-                "</div>",
-            )
+            .map(([k, [name, , desc]]) => {
+              const [open, close] = pairFor(profile.roles, k);
+              return roleCard(
+                k,
+                { ...profile.roles[k], name, desc, open, close },
+                esc,
+              );
+            })
             .join("") +
+          '</div><button type="button" class="outline" id="moreVoice">+ Add voice</button>' +
           "<p>Leave a sign blank for no punctuation. Changes apply the next time you assign a voice.</p>" +
           '<label>Symbolic map · current writing or book<textarea name="symbols" placeholder="The bell rings before anyone opens the door.">' +
           esc(book.symbols) +
@@ -1811,15 +1825,19 @@ function act(key) {
               "<p>Names, roles and motifs guide all chats in this context.</p>"),
         (v) => {
           const roles = Object.fromEntries(
-            Object.keys(voices).map((k) => [
-              k,
-              {
-                name: v[k],
-                desc: v[k + "Desc"],
-                open: v[k + "Open"],
-                close: v[k + "Close"],
-              },
-            ]),
+            all(".roleCard")
+              .map((card) => card.dataset.role)
+              .map((k) => [
+                k,
+                {
+                  name: v[k].trim(),
+                  color: v[k + "Color"],
+                  style: v[k + "Style"],
+                  desc: v[k + "Desc"],
+                  open: v[k + "Open"],
+                  close: v[k + "Close"],
+                },
+              ]),
           );
           saveProfile(profileId, {
             id: profileId,
@@ -1833,6 +1851,18 @@ function act(key) {
           toast("Voice profile saved");
         },
       );
+      all(".roleCard").forEach(previewRole);
+      $("#roleCards").oninput = (e) =>
+        previewRole(e.target.closest(".roleCard"));
+      $("#moreVoice").onclick = () => {
+        const k = "v_" + uid();
+        $("#roleCards").insertAdjacentHTML("beforeend", roleCard(k, {}, esc));
+        const card = $("#roleCards").lastElementChild;
+        previewRole(card);
+        card.querySelector("input").focus();
+        card.scrollIntoView({ block: "center" });
+      };
+      if (a === "addVoice") $("#moreVoice").click();
       break;
     }
     case "vmenu":
@@ -1867,50 +1897,6 @@ function act(key) {
     case "spell":
       spell().catch((e) => toast(e.message));
       break;
-    case "fix": {
-      close();
-      insert({ type: "text", text: id });
-      break;
-    }
-    case "word": {
-      close();
-      let found = false;
-      editor.state.doc.descendants((node, pos) => {
-        if (!node.isText || found) return;
-        const j = node.text.search(
-          new RegExp("(?<!\\p{L})" + id + "(?!\\p{L})", "u"),
-        );
-        if (j >= 0) {
-          found = true;
-          editor
-            .chain()
-            .focus()
-            .setTextSelection({ from: pos + j, to: pos + j + id.length })
-            .scrollIntoView()
-            .run();
-        }
-      });
-      if (found)
-        api("suggest", { word: id, languages: langs() })
-          .then((a) => {
-            if (selection() === id)
-              modal(
-                "<h2>" +
-                  esc(id) +
-                  "</h2>" +
-                  (a.length
-                    ? a
-                        .map((t) =>
-                          btn("fix:" + esc(t), null, esc(t), "", "outline"),
-                        )
-                        .join("")
-                    : "<p>No suggestions.</p>") +
-                  btn("close", Pencil, "Edit manually"),
-              );
-          })
-          .catch((e) => toast(e.message));
-      break;
-    }
     case "restore": {
       const file = document.createElement("input");
       file.type = "file";
@@ -2009,7 +1995,8 @@ document.addEventListener("keydown", (e) => {
   if ($("dialog").open) return;
   if (
     e.altKey &&
-    ["1", "2", "3", "4"].includes(e.key) &&
+    /^[1-9]$/.test(e.key) &&
+    Object.keys(voices)[e.key - 1] &&
     !e.target.closest("input,textarea,select")
   ) {
     e.preventDefault();

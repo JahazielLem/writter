@@ -1,4 +1,5 @@
 import { planDeletion } from "./delete-writing.js";
+import { validVoice } from "./voice-runs.js";
 import { exampleLibrary } from "./example.js";
 const scope = new URL(".", location.href).pathname;
 let connection;
@@ -134,7 +135,7 @@ export async function restoreLibrary(raw, desktopAPI) {
     copy.content = d.content.map((p) => {
       if (p.type !== "paragraph") throw Error("Unexpected paragraph format.");
       const attrs = {
-        voice: roles.includes(p.attrs?.voice) ? p.attrs.voice : "self",
+        voice: validVoice(p.attrs?.voice) ? p.attrs.voice : "self",
         gap: Boolean(p.attrs?.gap),
       };
       const content = (p.content || []).map((t) => {
@@ -145,7 +146,7 @@ export async function restoreLibrary(raw, desktopAPI) {
           type: "text",
           text: t.text,
           marks: (t.marks || []).flatMap((m) => {
-            if (m.type === "voiceSpan" && roles.includes(m.attrs?.voice))
+            if (m.type === "voiceSpan" && validVoice(m.attrs?.voice))
               return [{ type: m.type, attrs: { voice: m.attrs.voice } }];
             if (
               m.type === "voiceSign" &&

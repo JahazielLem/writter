@@ -28,6 +28,10 @@ try {
   await p.goto("http://127.0.0.1:4783/");
   await p.waitForSelector("#paper .tiptap");
   assert.equal(await p.locator("#opening h1").textContent(), "The Brass Bell");
+  const suggestions = await p.request.post("http://127.0.0.1:4783/suggest", {
+    data: { word: "autoengano", languages: ["es"] },
+  });
+  assert.equal((await suggestions.json())[0], "autoengaño");
   await click("settings");
   assert.equal(await p.isChecked("[name=mcp]"), false);
   await p.check("[name=mcp]");
@@ -158,8 +162,13 @@ try {
   assert.equal(await p.isChecked("#include"), false);
   await p.selectOption("#provider", "ollama");
   await fill("#prompt", "prueba");
+  const request = p.waitForRequest("**/chat");
   await click("send");
   await p.getByText("Respuesta privada").waitFor();
+  const guide = (await request).postDataJSON().messages[0];
+  assert.equal(guide.role, "system");
+  assert.ok(guide.content.includes("‹Ojalá se quede›"));
+  assert.ok(guide.content.includes("incluido […]"));
   await click("pin:1");
   await p.selectOption("#mode", { index: 2 });
   assert.equal(await p.locator(".msg").count(), 0);

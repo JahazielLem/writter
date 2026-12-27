@@ -1,3 +1,6 @@
+export const validVoice = (key) =>
+  typeof key === "string" &&
+  /^(?:self|dialog|inner|echo|v_[a-z0-9_-]+)$/.test(key);
 export function voiceRuns(paragraph) {
   const runs = [];
   for (const part of paragraph.content || []) {

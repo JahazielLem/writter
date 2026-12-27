@@ -16,6 +16,7 @@ const add = (path, data) => files.set(path, data);
 const copy = (path, source = path) => add(path, readFileSync(source));
 const read = (path) => readFileSync(path, "utf8");
 const built = await build({
+  loader: { ".md": "text" },
   entryPoints: ["app.js"],
   bundle: true,
   minify: true,
@@ -59,6 +60,7 @@ add(
   ),
 );
 copy("spelling.js");
+copy("lexicon.js");
 for (const path of [
   "dist/Hunspell.js",
   "dist/Utilities.js",

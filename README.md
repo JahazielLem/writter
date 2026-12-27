@@ -30,7 +30,7 @@ A new library opens **The Brass Bell**, the first of two short scenes. A bell ri
 | Dialogue | —Did you leave the window open? | Alt + 3 |
 | Echo | «Tie a bell to anything you can’t afford to lose.» | Alt + 4 |
 
-1. Open **Voices** and change the second paragraph to **Dialogue**. Read it aloud, then undo. Who heard the warning?
+1. Open **Voices** and change the second paragraph to **Diálogo** (Dialogue). Read it aloud, then undo. Who heard the warning?
 2. Edit **Why twice?** in the side panel. The note stays outside the manuscript. On a phone, use the panel button in the upper right.
 3. Choose **Books → The Night Bakery → A Smaller Batch**. The bell returns in the last line. Try a different ending.
 4. Open **Edit collection** to change the order, or **Export → Book · Print / PDF** to read the scenes together.
@@ -56,9 +56,11 @@ Open [127.0.0.1:4781](http://127.0.0.1:4781/) and keep the terminal open. Window
 - **Delete writing** uses the trash icon next to a writing or the button in Writing details. Confirming permanently removes the writing from the library and every book. Linked notes remain. Empty books can be filled again. Export a backup first if you may need to restore the text.
 - **Create book** collects selected writings. Each book stores its own order and sections. Editing a shared piece updates every book that includes it. Removing it from a book leaves it in the library.
 - **Voices** applies a role to selected words or the line containing the cursor. **Notes & drafts** lets you edit another piece alongside the first or in a separate window.
+- **Mis obras** starts with the eight voices in the [sign guide](docs/signos.md). The original four voices remain in **Default**. Use **Add voice** beside the heading to customize signs, color, typography and narrative instructions. The first nine voices have Alt shortcuts. The plus beside the profile selector creates a new profile based on the current one. Changing signs only affects future assignments. Profiles and word catalogs live in this browser on this site and are separate from manuscript backups.
 - **Archive** searches titles and passages. **Insert** copies a passage. **Edit** opens its source.
 - **Rules** previews dialogue dashes, paired quotes, ellipses, spacing and optional voice detection. Apply to a selection or the full piece. **Autoformat external pastes** processes plain text without AI and preserves blank lines. Leave it off to keep external rich formatting.
-- **Spelling** uses local dictionaries. Select the footer language codes to combine English, Spanish, French, German, Italian and Portuguese. A word recognized by any selected dictionary passes. Choose corrections individually.
+- **Spelling** uses local dictionaries. Select the footer language codes to combine English, Spanish, French, German, Italian and Portuguese. A word recognized by any selected dictionary passes. Review the next word automatically, replace all exact matches, skip a word or add it to your personal dictionary. Enable Spanish even when typing on an English keyboard to see suggestions such as **autoengano → autoengaño**.
+- **Spelling → Word catalogs** accepts pasted lists and UTF-8 TXT or CSV files. Each word becomes an entry, so omit headings. Catalogs apply across writings. Add the accented spelling to make it available as a suggestion.
 - Use the sun or moon for themes, the image button for an illustration, or the expand icon for focus mode. Small screens tuck extra commands under **…**.
 - **Export** offers plain text, JSON backup and printing. Choose Save as PDF in the print dialog for a PDF.
 

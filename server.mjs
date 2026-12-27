@@ -1,4 +1,5 @@
 import { planDeletion } from "./delete-writing.js";
+import { withVariants } from "./lexicon.js";
 import { exampleLibrary, motifGuide } from "./example.js";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
@@ -9,6 +10,7 @@ import { askCLI } from "./providers.mjs";
 import { fileURLToPath } from "node:url";
 process.chdir(fileURLToPath(new URL(".", import.meta.url)));
 await build({
+  loader: { ".md": "text" },
   entryPoints: ["app.js"],
   define: { LOCAL_ONLY: "false" },
   bundle: true,
@@ -39,7 +41,9 @@ async function loadDictionary(code) {
     dictionaries.set(
       code,
       import("dictionary-" + code).then(({ default: d }) =>
-        createHunspellFromStrings(d.aff.toString(), d.dic.toString()),
+        Promise.resolve(
+          createHunspellFromStrings(d.aff.toString(), d.dic.toString()),
+        ).then((dict) => withVariants(dict, code, d.dic.toString())),
       ),
     );
   }

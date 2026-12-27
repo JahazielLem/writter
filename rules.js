@@ -1,4 +1,4 @@
-import { lineRanges, setRole } from "./voices.js";
+import { lineRanges, setRole, pairFor, signs } from "./voices.js";
 import { closeHistory } from "@tiptap/pm/history";
 import { Slice, Fragment } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
@@ -39,15 +39,33 @@ export function normalizeLine(line, options, atStart = true) {
       .replace(/(\S)[ \t]{2,}(?=\S)/gu, "$1 ");
   return text;
 }
-function voiceFor(text, voice, options) {
+function voiceFor(text, voice, options, roles) {
   if (!options.voice || voice !== "self") return voice;
-  if (/^\s*—\S/u.test(text)) return "dialog";
-  if (/^\s*[«“]/u.test(text)) return "echo";
-  return voice;
+  const line = text.trim().replace(/[.,!?…]+$/u, "");
+  const matches = [];
+  for (const key of new Set([...Object.keys(signs), ...Object.keys(roles)])) {
+    if (key === "self") continue;
+    const [open, close] = pairFor(roles, key);
+    if (!open && !close) continue;
+    if (
+      line.startsWith(open) &&
+      (line.endsWith(close) ||
+        (["echo", "v_cita"].includes(key) &&
+          line.includes(close, open.length + 1))) &&
+      line.length > open.length + close.length
+    ) {
+      matches.push({ key, size: open.length + close.length });
+    }
+  }
+  const longest = Math.max(...matches.map((m) => m.size));
+  const best = matches.filter((m) => m.size === longest).map((m) => m.key);
+  if (best.length === 1) return best[0];
+  // Keep the conventional readings for plain pasted text without italic styling.
+  return best.find((k) => k === "dialog" || k === "echo") || voice;
 }
 // Build one transaction for the preview and the actual edit. Work backwards
 // so replacements in one marked span never shift positions in earlier spans.
-function formatted(state, options) {
+function formatted(state, options, roles) {
   const { doc, selection } = state;
   const from = selection.empty ? 0 : selection.from,
     to = selection.empty ? doc.content.size : selection.to;
@@ -63,7 +81,7 @@ function formatted(state, options) {
     if (doc.rangeHasMark(range.from, range.to, state.schema.marks.voiceSpan))
       continue;
     const line = normalizeLine(doc.textBetween(range.from, range.to), options);
-    const role = voiceFor(line, "self", options);
+    const role = voiceFor(line, "self", options, roles);
     if (role !== "self")
       changes.push((tr) =>
         setRole(
@@ -107,7 +125,7 @@ function formatted(state, options) {
     );
   return tr;
 }
-export function handlePaste(view, event) {
+export function handlePaste(view, event, roles) {
   const clip = event.clipboardData;
   if (
     !rules.auto ||
@@ -133,7 +151,7 @@ export function handlePaste(view, event) {
         j > 0 || $from.parentOffset === 0,
       );
       const base = j === 0 ? $from.parent.attrs.voice || "self" : "self";
-      const voice = voiceFor(text, base, rules);
+      const voice = voiceFor(text, base, rules, roles);
       return schema.nodes.paragraph.create(
         { voice, gap: !j && $from.parent.attrs.gap },
         text ? schema.text(text) : null,
@@ -157,7 +175,7 @@ export function handlePaste(view, event) {
   view.dispatch(tr.setMeta("paste", true).scrollIntoView());
   return true;
 }
-export function showRules(editor, modal) {
+export function showRules(editor, modal, roles) {
   const state = editor.state;
   const sample = '- ¿ Me escuchas ?...\n" A veces ",  dijo.';
   const check = (key, label) =>
@@ -175,7 +193,7 @@ export function showRules(editor, modal) {
       check("dash", "Dialogue dashes  ·  - Hello → —Hello") +
       check("ellipsis", "Ellipses  ·  ... → …") +
       check("spacing", "Clean spaces around punctuation") +
-      check("voice", "Mark dialogue and quoted echoes by opening symbol") +
+      check("voice", "Detect voices from the active profile’s signs") +
       '<label class="rule">Quotes<select name="quotes"><option value="angles">«Guillemets»</option><option value="curly">“Curly quotes”</option><option value="keep">Keep original</option></select></label>' +
       '<div class="eyebrow" id="previewTitle"></div><div id="preview"></div>' +
       '<div class="ruleActions"><button id="saveRules" class="outline">Save rules</button><button class="primary" id="applyRules">Format ' +
@@ -193,7 +211,7 @@ export function showRules(editor, modal) {
     );
   const preview = () => {
     const opts = read(),
-      tr = formatted(state, opts),
+      tr = formatted(state, opts, roles),
       sel = tr.selection;
     panel.querySelector("#previewTitle").textContent = state.doc.textContent
       ? "Preview"
@@ -224,7 +242,7 @@ export function showRules(editor, modal) {
   panel.querySelector("#applyRules").onclick = () => {
     save();
     if (editor.isDestroyed || editor.state.doc !== state.doc) return;
-    editor.view.dispatch(formatted(state, rules));
+    editor.view.dispatch(formatted(state, rules, roles));
     editor.view.focus();
   };
 }

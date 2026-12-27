@@ -1,3 +1,4 @@
+import { validVoice } from "./voice-runs.js";
 import { Mark } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
@@ -9,7 +10,7 @@ export const signs = {
   echo: ["«", "»"],
 };
 export function pairFor(labels, voice) {
-  const [open, close] = signs[voice];
+  const [open, close] = signs[voice] ?? ["", ""];
   return [labels?.[voice]?.open ?? open, labels?.[voice]?.close ?? close];
 }
 
@@ -23,7 +24,7 @@ export const VoiceSpan = Mark.create({
       voice: {
         default: "self",
         parseHTML: (el) =>
-          Object.hasOwn(signs, el.dataset.voice) ? el.dataset.voice : "self",
+          validVoice(el.dataset.voice) ? el.dataset.voice : "self",
         renderHTML: (a) => ({ "data-voice": a.voice }),
       },
     };
@@ -191,7 +192,7 @@ function symbols(doc, range, open, close, voice) {
 }
 
 export function applyVoice(editor, voice, labels) {
-  if (!Object.hasOwn(signs, voice)) return;
+  if (!validVoice(voice)) return;
   const { state, view } = editor;
   const { doc, selection, schema } = state;
   const ranges = lineRanges(doc, selection.from, selection.to);

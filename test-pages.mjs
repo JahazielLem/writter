@@ -153,6 +153,10 @@ try {
     ]);
     assert.equal(sizes[0], sizes[1]);
   }
+  // The imported copy can start on any writing. Load that language before going offline.
+  await click("spell");
+  await p.getByRole("heading", { name: "Spelling", exact: true }).waitFor();
+  await click("close");
   await ctx.setOffline(true);
   await p.reload();
   await manuscript.waitFor();

@@ -141,6 +141,71 @@ try {
   assert.equal(await paper.textContent(), "—New");
   await click("settings");
   await page.locator("dialog .close").click();
+  await page.selectOption("#voiceProfile", "obras");
+  assert.equal(await page.locator("#voiceChoices .voice").count(), 8);
+  await click("addVoice");
+  const card = page.locator(".roleCard").last();
+  const key = await card.getAttribute("data-role");
+  await card.locator("input").first().fill("Memoria");
+  await card.locator("textarea").fill("Habla en pasado");
+  await card.locator("input[name$=Open]").fill("⟨");
+  await card.locator("input[name$=Close]").fill("⟩");
+  await card.locator("input[type=color]").fill("#934567");
+  await card.locator("select").selectOption("both");
+  await save();
+  await paper.fill("autoengano autoengano escrivir Lunorena");
+  await select(0, 0, 0, 10);
+  await click("voice:" + key);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await paper.waitFor();
+  const run = paper.locator('[data-voice="' + key + '"]').first();
+  assert.deepEqual(
+    await run.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.fontWeight, s.fontStyle, s.color];
+    }),
+    ["700", "italic", "rgb(147, 69, 103)"],
+  );
+  await click("spell");
+  await page.check("#every");
+  await click("fix:autoengaño");
+  await click("fix:escribir");
+  await page.click("#catalogs");
+  await page.click("#addList");
+  await page.fill("[name=catalogName]", "Personajes");
+  await page.setInputFiles("#importWords", {
+    name: "vocabulario.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Lunoreña\nZantérix"),
+  });
+  await page.waitForFunction(() =>
+    document.querySelector("[name=words]").value.includes("Lunoreña"),
+  );
+  await page.click("#catalogForm .primary");
+  await click("fix:Lunoreña");
+  await page.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(
+    await paper.textContent(),
+    "⟨autoengaño⟩ autoengaño escribir Lunoreña",
+  );
+  await page.waitForTimeout(550);
+  await page.reload();
+  await paper.waitFor();
+  await click("spell");
+  await page.getByText("All words recognized.").waitFor();
+  await click("close");
+  await click("rules");
+  await page.check("[name=voice]");
+  await page.click("#saveRules");
+  await click("new");
+  await page.fill("input[name=title]", "Detect voice");
+  await save();
+  await paper.fill("⟨La memoria⟩");
+  await page.waitForTimeout(100);
+  await click("rules");
+  await page.click("#applyRules");
+  await paper.locator('p[data-voice="' + key + '"]').waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "OK: exact and reversed ranges, hard breaks, exclusive end, undo, voice switching, persistent profiles and empty lines",
