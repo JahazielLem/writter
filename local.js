@@ -1,3 +1,4 @@
+import { planDeletion } from "./delete-writing.js";
 import { exampleLibrary } from "./example.js";
 const scope = new URL(".", location.href).pathname;
 let connection;
@@ -63,6 +64,14 @@ export async function localAPI(path, data) {
       r.onsuccess = () => {
         result = r.result;
       };
+    } else if (path === "delete-writing") {
+      const r = store.getAll();
+      r.onsuccess = () => {
+        result = planDeletion(r.result, data);
+        if (!result) return tx.abort();
+        store.delete(result.removed);
+        for (const d of result.updates) store.put(d);
+      };
     } else if (path === "save") {
       const copy = structuredClone(data);
       const r = store.get(copy.id);
@@ -109,7 +118,7 @@ export async function restoreLibrary(raw, desktopAPI) {
       const entries = index
         .filter((e) => items.has(e.id))
         .map((e) => ({ id: ids.get(e.id), part: str(e.part) || "Part I" }));
-      if (!entries.length) throw Error("Missing book entries.");
+      if (index.length && !entries.length) throw Error("Missing book entries.");
       return { ...copy, kind: "book", entries, epigraph: str(d.epigraph) };
     }
     copy.kind = d.kind === "note" ? "note" : "writing";

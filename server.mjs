@@ -1,3 +1,4 @@
+import { planDeletion } from "./delete-writing.js";
 import { exampleLibrary, motifGuide } from "./example.js";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
@@ -91,6 +92,31 @@ createServer(async (req, res) => {
         } catch {
           db.exec("ROLLBACK");
           return reply("Nothing imported. Check your backup.", 400);
+        }
+      }
+      if (path === "/delete-writing") {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          const records = db
+            .prepare("SELECT body,rev FROM docs")
+            .all()
+            .map((row) => ({ ...JSON.parse(row.body), rev: row.rev }));
+          const plan = planDeletion(records, body);
+          if (!plan) {
+            db.exec("ROLLBACK");
+            return reply("Library changed. Reload and try again.", 409);
+          }
+          db.prepare("DELETE FROM docs WHERE id=?").run(plan.removed);
+          const update = db.prepare("UPDATE docs SET body=?,rev=? WHERE id=?");
+          for (const { rev, ...item } of plan.updates) {
+            if (rev === 1) put.run(item.id, JSON.stringify(item));
+            else update.run(JSON.stringify(item), rev, item.id);
+          }
+          db.exec("COMMIT");
+          return reply(plan);
+        } catch (e) {
+          db.exec("ROLLBACK");
+          throw e;
         }
       }
       if (path === "/save") {

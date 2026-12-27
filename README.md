@@ -53,6 +53,7 @@ Open [127.0.0.1:4781](http://127.0.0.1:4781/) and keep the terminal open. Window
 ### Write, organize and revise
 
 - **Writings → +** creates an independent piece. **Uncollected** finds pieces outside books. The sliders button opens **Writing details** to rename a piece or turn it into a note.
+- **Delete writing** uses the trash icon next to a writing or the button in Writing details. Confirming permanently removes the writing from the library and every book. Linked notes remain. Empty books can be filled again. Export a backup first if you may need to restore the text.
 - **Create book** collects selected writings. Each book stores its own order and sections. Editing a shared piece updates every book that includes it. Removing it from a book leaves it in the library.
 - **Voices** applies a role to selected words or the line containing the cursor. **Notes & drafts** lets you edit another piece alongside the first or in a separate window.
 - **Archive** searches titles and passages. **Insert** copies a passage. **Edit** opens its source.

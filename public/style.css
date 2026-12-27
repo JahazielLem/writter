@@ -1524,3 +1524,46 @@ span[data-voice="self"] {
     margin-block: 13px;
   }
 }
+
+.writingRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.writingRow .row {
+  flex: 1;
+  min-width: 0;
+}
+.deleteWriting {
+  color: var(--quiet);
+  flex: none;
+  padding: 9px;
+}
+.deleteWriting:hover,
+.deleteDetails,
+#deleteError {
+  color: #b43930;
+}
+.deleteDetails {
+  margin-bottom: 12px;
+}
+.deleteActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.deleteActions .danger {
+  background: #ab3028;
+  color: white;
+}
+.deleteActions .danger:hover {
+  background: #892821;
+}
+.deleteTitle,
+dialog:has(#confirmDelete) li {
+  overflow-wrap: anywhere;
+}
+[data-theme="dark"] :is(.deleteWriting:hover, .deleteDetails, #deleteError) {
+  color: #ff998f;
+}

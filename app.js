@@ -346,6 +346,7 @@ function saved(s) {
   }
 }
 function change(d) {
+  if (!docs.includes(d)) return;
   dirty.add(d);
   saved("Saving…");
   clearTimeout(timer);
@@ -390,6 +391,21 @@ document.onvisibilitychange = () => {
   if (document.hidden) flush();
 };
 bc.onmessage = async ({ data: id }) => {
+  if (id?.removed) {
+    if (
+      saving ||
+      [...dirty].some(
+        (d) => d.id === id.removed || id.updates.some((u) => u.id === d.id),
+      )
+    ) {
+      toast(
+        "Deleted in another window. Copy any unsaved edits before reloading.",
+      );
+      return;
+    }
+    applyDeletion(id);
+    return;
+  }
   const fresh = (await api("docs")).find((d) => d.id === id),
     old = by(id);
   if (!fresh || dirty.has(old) || old?.rev >= fresh.rev) return;
@@ -545,14 +561,24 @@ function left() {
       );
       $("#left .list").innerHTML =
         found
-          .map((d) =>
-            btn(
-              "open:" + d.id,
-              d.kind === "note" ? NotebookPen : FileText,
-              "<span>" + esc(d.title) + "</span>",
-              d.title,
-              "row " + (d === doc ? "selected" : ""),
-            ),
+          .map(
+            (d) =>
+              '<div class="writingRow">' +
+              btn(
+                "open:" + d.id,
+                d.kind === "note" ? NotebookPen : FileText,
+                "<span>" + esc(d.title) + "</span>",
+                d.title,
+                "row " + (d === doc ? "selected" : ""),
+              ) +
+              btn(
+                "deleteWriting:" + d.id,
+                Trash2,
+                "",
+                "Delete " + d.title,
+                "deleteWriting",
+              ) +
+              "</div>",
           )
           .join("") || '<p class="muted">No writings here yet.</p>';
     };
@@ -626,6 +652,7 @@ function editBook(existing) {
     } else if (e.target.type === "checkbox") $(".entries").append(row);
     $("form .primary").disabled = !$(".entry input:checked");
   };
+  $("form .primary").disabled = !$(".entry input:checked");
   $(".entries").onchange = validate;
   $("#findEntry").oninput = (e) =>
     all(".entry").forEach(
@@ -1261,10 +1288,96 @@ const field = (label, name, val = "") =>
   '" value="' +
   esc(val) +
   '"></label>';
+function applyDeletion({ removed, updates }) {
+  docs = docs.filter((d) => d.id !== removed);
+  for (const item of updates) {
+    const old = by(item.id);
+    if (!old) docs.push(item);
+    else if (old.rev < item.rev) {
+      delete old.parent;
+      Object.assign(old, item);
+    }
+  }
+  const next =
+    by(doc.id) ||
+    by(entries(by(activeBook) || { entries: [] })[0]?.id) ||
+    writings()[0];
+  if (next) openDoc(next.id);
+}
+function confirmDeletion(target) {
+  const confirmedTitle = target.title;
+  const linked = memberships(target);
+  modal(
+    '<h2>Delete writing?</h2><p class="deleteTitle"><strong>' +
+      esc(target.title) +
+      "</strong></p>" +
+      "<p>This permanently deletes this writing from your library. This cannot be undone.</p>" +
+      (linked.length
+        ? "<p>It will also be removed from these books</p><ul>" +
+          linked.map((b) => "<li>" + esc(b.title) + "</li>").join("") +
+          "</ul>"
+        : "") +
+      (docs.some((d) => d.parent === target.id)
+        ? "<p>Linked notes will stay in your library.</p>"
+        : "") +
+      (writings().length === 1
+        ? "<p>A blank writing will open in its place.</p>"
+        : "") +
+      '<div class="deleteActions">' +
+      btn("close", null, "Cancel", "", "outline") +
+      '<button class="danger" id="confirmDelete">Delete permanently</button></div><p role="alert" id="deleteError"></p>',
+  );
+  const button = $("#confirmDelete"),
+    dialog = $("dialog");
+  $(".deleteActions .outline").focus();
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      while (saving) await new Promise((resolve) => setTimeout(resolve, 30));
+      await flush();
+      if (!dialog.open || !button.isConnected) return;
+      if (
+        failed ||
+        dirty.size ||
+        !target.rev ||
+        by(target.id) !== target ||
+        target.title !== confirmedTitle ||
+        pending.size
+      )
+        throw Error("Wait for pending changes to finish, then try again.");
+      const links = docs
+        .filter((d) => d.parent === target.id || linked.includes(d))
+        .map(({ id, rev }) => ({ id, rev }));
+      dialog.inert = true;
+      const plan = await api("delete-writing", {
+        id: target.id,
+        rev: target.rev,
+        links,
+        blankId: uid(),
+      });
+      dialog.close();
+      applyDeletion(plan);
+      bc.postMessage(plan);
+      toast("Writing deleted");
+    } catch (e) {
+      if (button.isConnected) $("#deleteError").textContent = e.message;
+      button.disabled = false;
+    } finally {
+      dialog.inert = false;
+    }
+  };
+}
 function organize() {
   form(
     "Writing details",
-    field("Title", "title", doc.title) +
+    btn(
+      "deleteWriting:" + doc.id,
+      Trash2,
+      "Delete writing",
+      "",
+      "deleteDetails",
+    ) +
+      field("Title", "title", doc.title) +
       '<label>Type<select name="kind"><option value="writing">Writing</option><option value="note" ' +
       (doc.kind === "note" ? "selected" : "") +
       ">Note</option></select></label><p>In books · " +
@@ -1549,6 +1662,10 @@ function act(key) {
       left();
       break;
     case "book":
+      if (!entries(d).length) {
+        editBook(d);
+        break;
+      }
       activeBook = id;
       openDoc(entries(d)[0].id);
       break;
@@ -1577,6 +1694,9 @@ function act(key) {
       close();
       openDoc(id);
       document.body.classList.remove("leftToggle");
+      break;
+    case "deleteWriting":
+      if (d?.content) confirmDeletion(d);
       break;
     case "settings":
       organize();
