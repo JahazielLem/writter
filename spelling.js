@@ -1,3 +1,4 @@
+import { withVariants } from "./lexicon.js";
 import {
   createHunspellFromStrings,
   getWasmModule,
@@ -16,7 +17,9 @@ async function dictionary(code) {
     loaded.set(
       code,
       Promise.all([fetchText("aff"), fetchText("dic")])
-        .then(([aff, dic]) => createHunspellFromStrings(aff, dic))
+        .then(async ([aff, dic]) =>
+          withVariants(await createHunspellFromStrings(aff, dic), code, dic),
+        )
         .catch((e) => {
           loaded.delete(code);
           throw e;

@@ -1525,6 +1525,132 @@ span[data-voice="self"] {
   }
 }
 
+dialog:has(.roleCard) {
+  width: min(690px, 94vw);
+}
+.roleCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 70px;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.roleCard label {
+  min-width: 0;
+  margin: 0;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.roleCard :is(select, input, textarea) {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+.roleCard input[type="color"] {
+  height: 38px;
+  cursor: pointer;
+  padding: 3px;
+}
+.roleCard .roleDesc {
+  grid-column: 1/-1;
+}
+.roleCard textarea {
+  height: 60px;
+  min-height: 0;
+  resize: vertical;
+}
+.roleCard output {
+  font-family: Lora;
+  align-self: center;
+  text-align: center;
+  background: #fffefa;
+  padding: 7px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+dialog:has(#roleCards) form > .primary {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 0 0 4px var(--paper);
+}
+.voice :is(b, small),
+.reviewWords button,
+#currentWord h3,
+.excerpt {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.voice > span:nth-child(2) {
+  min-width: 0;
+}
+.reviewActions,
+.reviewWords {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.reviewActions :is(input:not([type="checkbox"]), select) {
+  flex: 1;
+  min-width: 110px;
+  width: 0;
+}
+.reviewActions span {
+  margin-right: auto;
+  color: var(--quiet);
+}
+.reviewActions label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.reviewWords {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  max-height: 145px;
+  overflow: auto;
+}
+.reviewWords button {
+  max-width: 100%;
+}
+#currentWord h3 {
+  font: 24px Lora;
+  margin: 12px 0;
+}
+#currentWord .excerpt {
+  font: 16px/1.5 Lora;
+  color: var(--ink);
+}
+.excerpt mark {
+  background: var(--tint);
+  color: var(--accent);
+}
+#catalogForm textarea {
+  width: 100%;
+  min-height: 130px;
+}
+@media (max-width: 500px) {
+  .roleCard {
+    grid-template-columns: minmax(0, 1fr) 52px 52px;
+    gap: 6px;
+    padding: 8px;
+  }
+  .roleCard :is(input, select) {
+    padding: 6px;
+  }
+  .roleCard output {
+    grid-column: 1/-1;
+  }
+  .roleCard label:has(select) {
+    grid-column: 1/3;
+  }
+}
+
 .writingRow {
   display: flex;
   align-items: center;
